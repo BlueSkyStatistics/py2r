@@ -1,6 +1,6 @@
 [project]
 name = "py2rbackend"
-version = "0.1.1"
+version = "0.1.2"
 description = "Python to R backend for PyInstaller"
 readme = "README.md"
 requires-python = ">=3.13"
@@ -10,7 +10,9 @@ dependencies = [
     "paramiko>=4.0.0",
     "pyinstaller>=6.20.0",
     "pyrserve>=1.0.4",
-    "rpy2==3.6.2",
+    "rpy2==3.6.5",
+    "rpy2-rinterface==3.6.5",
+    "rpy2-robjects==3.6.5",
     "six>=1.17.0",
     "urllib3>=2.7.0",
     "websockets>=15.0.1",
