@@ -67,8 +67,25 @@ r_shell = None
 
 
 class RequestHandler(BaseHTTPRequestHandler):
+    def _reject_browser_request(self):
+        """Refuse requests that come from a web page.
+
+        The only client is the BlueSky app, which calls this server from Node (http.request),
+        and Node sends no Origin header. Browsers always send Origin on cross-origin POSTs, so
+        rejecting it stops any web page the user opens from running R/Python commands here
+        (including "simple" text/plain POSTs that skip CORS preflight). No CORS headers are
+        sent, so a page can't read any response either.
+        """
+        if self.headers.get('Origin') is None:
+            return False
+        logger.warning(f"Rejected request with Origin {self.headers.get('Origin')!r} to {self.path}")
+        self.send_error(403, "Browser requests are not allowed")
+        return True
+
     def do_POST(self):
         """Handle POST requests for command execution"""
+        if self._reject_browser_request():
+            return
         try:
             # Parse URL
             parsed_path = urlparse(self.path)
@@ -88,7 +105,6 @@ class RequestHandler(BaseHTTPRequestHandler):
                 # Send response
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
-                self.send_header('Access-Control-Allow-Origin', '*')
                 self.end_headers()
 
                 # Send each result as a separate line (to match original console.py behavior)
@@ -104,7 +120,6 @@ class RequestHandler(BaseHTTPRequestHandler):
             try:
                 self.send_response(403)
                 self.send_header('Content-Type', 'application/json')
-                self.send_header('Access-Control-Allow-Origin', '*')
                 self.end_headers()
                 self.wfile.write(json.dumps({
                     "message": "Trial period expired.",
@@ -124,6 +139,8 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         """Handle GET requests"""
+        if self._reject_browser_request():
+            return
         if self.path == '/health':
             self.send_response(200)
             self.send_header('Content-Type', 'text/plain')
@@ -133,7 +150,6 @@ class RequestHandler(BaseHTTPRequestHandler):
             # Return initialization data
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
-            self.send_header('Access-Control-Allow-Origin', '*')
             self.end_headers()
             for message in r_shell.init_messages:
                 response_line = json.dumps(message) + '\n'
@@ -142,12 +158,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_OPTIONS(self):
-        """Handle CORS preflight requests"""
-        self.send_response(200)
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
-        self.end_headers()
+        """CORS preflight: only browsers send it, and browsers are not allowed (see above)."""
+        self.send_error(403, "Browser requests are not allowed")
 
     def log_message(self, format, *args):
         """Custom log message to use Python logging"""

@@ -39,17 +39,20 @@ def extract_executable_strings(code_str: str):
     A variant of exec that can run multi line,
     and capture sys_displayhook
     """
+    # Running the user's Python is what the console is for: code_str is what they typed in the
+    # app's Python console. The HTTP server only accepts requests from the app itself (it rejects
+    # anything a browser sends; see console_http.RequestHandler), so web pages can't reach this.
     for each in ast_parse(code_str).body:
         command = ast_unparse(each)
         if 'print(' in command:
             f = StringIO()
             with redirect_stdout(f):
-                exec(command, globals(), locals())
+                exec(command, globals(), locals())  # nosemgrep: github.security.python-exec-of-input
             yield f.getvalue().strip()
         else:
             acc = []
             with capture_displayhook(acc):
-                exec(compile(Interactive([each]), "<pyConsole>", "single"), globals(), locals())
+                exec(compile(Interactive([each]), "<pyConsole>", "single"), globals(), locals())  # nosemgrep: github.security.python-exec-of-input
             if len(acc) == 1:
                 yield acc[0]
             else:
