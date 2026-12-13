@@ -42,9 +42,19 @@ ENV LD_LIBRARY_PATH=/usr/local/lib/R/lib:$LD_LIBRARY_PATH
 # Create shared directories
 RUN mkdir -p /shared /usr/local/lib/R/site-library
 
-# Install BlueSky R package from GitHub
+# The server runs as this unprivileged user, not root. It owns the R site library (so packages
+# can be installed/updated at run time), /shared and /app. Created before the big installs so
+# nothing has to be chown -R'ed afterwards (that would copy every file into a new layer).
+RUN useradd --create-home --gid staff bluesky \
+    && chown -R bluesky:staff /shared /usr/local/lib/R/site-library \
+    && mkdir -p /app && chown bluesky:staff /app
+
+# Install BlueSky R package from GitHub (as the app user, into the site library it owns)
+USER bluesky
 RUN Rscript -e "install.packages('remotes', repos='https://cloud.r-project.org/')" && \
     Rscript -e "remotes::install_github('BlueSkyStatistics/BlueSky')"
+
+USER root
 
 # Set working directory for Python app
 WORKDIR /app
@@ -54,8 +64,10 @@ ENV UV_SYSTEM_PYTHON=1
 # Install Python package manager
 RUN pip install uv --break-system-packages
 
+USER bluesky
+
 # Copy Python project files
-COPY pyproject.toml uv.lock ./
+COPY --chown=bluesky:staff pyproject.toml uv.lock ./
 
 # Set environment variables for Python/rpy2 (following your current setup)
 ENV UV_NO_CACHE=true
@@ -67,8 +79,8 @@ ENV R_SHELL_HTTP_PORT=8000
 RUN uv sync --locked
 
 # Copy application files
-COPY ./*.py ./
-COPY py2r ./py2r
+COPY --chown=bluesky:staff ./*.py ./
+COPY --chown=bluesky:staff py2r ./py2r
 
 # Expose port for HTTP server (Electron will connect to this)
 EXPOSE $R_SHELL_HTTP_PORT
