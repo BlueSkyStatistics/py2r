@@ -61,6 +61,12 @@ a = Analysis(['console.py'],
              win_private_assemblies=False,
              cipher=block_cipher,
              noarchive=False)
+
+# rpy2 >= 3.5 (API mode) links against R.dll, so PyInstaller bundles it.
+# R must be loaded from R_HOME\bin\x64, otherwise it guesses the wrong R home.
+R_DLLS = {'r.dll', 'rblas.dll', 'rlapack.dll', 'rgraphapp.dll', 'riconv.dll'}
+a.binaries = [b for b in a.binaries
+              if os.path.basename(b[0]).lower() not in R_DLLS]
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 exe = EXE(
