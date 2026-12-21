@@ -18,6 +18,11 @@ if sys.platform == 'win32':
 else:
     sys.path.insert(0, str(Path().absolute()))
 
+if sys.platform == 'darwin':
+    # rpy2 runs in ABI mode on macOS (see py2r/__init__.py); this top-level
+    # module is not picked up by collect_all('rpy2').
+    hidden_imports.append('_rinterface_cffi_abi')
+
 def collect_package(package_name: str):
     global datas
     global binaries
@@ -67,6 +72,21 @@ a = Analysis(['console.py'],
 R_DLLS = {'r.dll', 'rblas.dll', 'rlapack.dll', 'rgraphapp.dll', 'riconv.dll'}
 a.binaries = [b for b in a.binaries
               if os.path.basename(b[0]).lower() not in R_DLLS]
+
+if sys.platform == 'darwin':
+    # Keep R's libraries and rpy2's API-mode module out of the bundle, so the
+    # only R in the process is the one ABI mode opens from R_HOME/lib.
+    def _is_r_binary(entry):
+        name = os.path.basename(entry[0]).lower()
+        src = str(entry[1]).lower()
+        if name.startswith('_rinterface_cffi_api'):
+            return True
+        if name in ('libr.dylib', 'librblas.dylib', 'librlapack.dylib'):
+            return True
+        if name.startswith(('libgfortran', 'libquadmath')) and 'r.framework' in src:
+            return True
+        return False
+    a.binaries = [b for b in a.binaries if not _is_r_binary(b)]
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 exe = EXE(
