@@ -7,7 +7,6 @@ requires-python = ">=3.13"
 dependencies = [
     "astunparse>=1.6.3",
     "certifi>=2025.8.3",
-    "pyrserve>=1.0.4",
     "rpy2==3.6.5",
     "rpy2-rinterface==3.6.5",
     "rpy2-robjects==3.6.5",
