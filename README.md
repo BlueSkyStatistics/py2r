@@ -4,7 +4,9 @@ Python layer between the BlueSky Electron app and R (rpy2). It is frozen with Py
 into `RConsole`, which the app starts and talks to over stdin/stdout (one JSON message per line).
 
 ## Requirements
-- Python 3.13+ and [uv](https://docs.astral.sh/uv/) (`pip install uv`)
+- [uv](https://docs.astral.sh/uv/) (`pip install uv`). uv uses Python 3.13 from `.python-version`
+  (and downloads it if needed). Don't use a newer Python than rpy2 has Windows wheels for: without a
+  wheel, rpy2-rinterface is built from source, which needs R and a C compiler.
 - R (the version bundled with the app, 4.4.3 at the time of writing) with the R packages
   listed in `startup.py` (`REQUIRED_R_PACKAGES`), including the BlueSky R package
 - Environment variables: `R_HOME` (R folder) and `R_HOME_DIR` (same value, used by the R executable)
