@@ -32,10 +32,7 @@ collect_package('urllib3')
 collect_package('py2r')
 collect_package('rpy2')
 collect_package('rpy2.robjects')
-collect_package('dulwich')
-collect_package('paramiko')
 collect_package('certifi')
-collect_package('cryptography')
 collect_package('astunparse')
 
 # Plain modules, not packages: collect_all() skips them.

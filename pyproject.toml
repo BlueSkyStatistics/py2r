@@ -7,8 +7,6 @@ requires-python = ">=3.13"
 dependencies = [
     "astunparse>=1.6.3",
     "certifi>=2025.8.3",
-    "dulwich>=1.1,<1.2",  # 1.2 removed dulwich.contrib.paramiko_vendor (used by py2r/git_market.py)
-    "paramiko>=4.0.0",
     "pyrserve>=1.0.4",
     "rpy2==3.6.5",
     "rpy2-rinterface==3.6.5",

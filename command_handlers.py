@@ -239,30 +239,6 @@ class GetPackagesForAutocompleteCommandHandler:
         yield {"element_id": args["element_id"], "content": content, "type": "rconsole_packages_autocomplete"}
 
 
-class CloneCommandHandler:
-    """Clone a git repository via :func:`clone_repo`, if git is available."""
-
-    command_type: ClassVar[str] = 'clone'
-
-    def __init__(self):
-        try:
-            from py2r.git_market import clone_repo
-            self.clone_repo = clone_repo
-        except Exception as e:
-            self.clone_repo = None
-            self.exc = str(e)
-
-    def handle(self, shell: 'RShellBase', args: dict) -> Iterable[dict]:
-        if self.clone_repo:
-            self.clone_repo(args)
-            yield {"content": "done", "type": "git_clone"}
-        yield {
-            "message": "GIT_CONFIG (clone): git was not able to load due to exception on import",
-            "type": "exception",
-            "code": 500,
-        }
-
-
 class CheckInstalledCommandHandler:
     """Return the set of installed (non-priority) R packages."""
 
@@ -319,7 +295,6 @@ COMMAND_HANDLERS: Dict[str, CommandHandler] = _build_handler_registry(
     UpdateModalCommandHandler,
     GetAutocompleteStringsCommandHandler,
     GetPackagesForAutocompleteCommandHandler,
-    CloneCommandHandler,
     CheckInstalledCommandHandler,
 )
 
