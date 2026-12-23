@@ -7,16 +7,7 @@ from traceback import format_exc
 from io import StringIO
 from contextlib import redirect_stdout
 r = robjects.r
-try:
-    from ast import unparse as ast_unparse
-except ImportError:
-    try:
-        from astunparse import unparse as ast_unparse
-    except ModuleNotFoundError:
-        raise ModuleNotFoundError(
-            "Can't find a ast unparse function -- you'll need python 3.9+ "
-            "or (pip/conda) install astunparse"
-        )
+from ast import unparse as ast_unparse
 
 import sys
 from contextlib import redirect_stdout, redirect_stderr, contextmanager

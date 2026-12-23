@@ -28,15 +28,12 @@ def collect_package(package_name: str):
     binaries += b
     hidden_imports += h
 
-collect_package('urllib3')
 collect_package('py2r')
 collect_package('rpy2')
 collect_package('rpy2.robjects')
-collect_package('certifi')
-collect_package('astunparse')
 
 # Plain modules, not packages: collect_all() skips them.
-hidden_imports += ['six', 'startup', 'trial', 'r_shell_base', 'command_handlers',
+hidden_imports += ['startup', 'trial', 'r_shell_base', 'command_handlers',
                    'console_shell', 'console_http']
 
 block_cipher = None

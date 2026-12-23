@@ -35,3 +35,17 @@ Problems found at startup are printed as one JSON line and the process exits wit
  "message": "STARTUP_ERROR (r_packages_missing): R packages not installed: BlueSky", "details": {...}}
 ```
 `error_code` is one of `r_home_missing`, `r_home_not_found`, `r_init_failed`, `r_packages_missing`.
+
+## Docker (Linux and development)
+The `Dockerfile` builds one image with R 4.4.3, the BlueSky R package and this backend, and runs
+`console_http.py` (HTTP on port 8000). No RConsole build is involved.
+```
+docker compose up --build -d     # start
+python test_docker.py            # smoke test against http://localhost:8000 (uv run --group dev ...)
+docker compose logs -f
+docker compose down
+```
+Start BlueSkyJS with `USE_DOCKER_R=true` to use it (`assets/js/backend/launchConfig.js`; set
+`REMOTE_BACKEND_HOST` and `REMOTE_BACKEND_PORT` for a backend on another host). `./shared` is mounted
+at `/shared` for files exchanged with the host. Extra R packages:
+`docker exec -it bluesky-unified R`, then `install.packages(...)`.
