@@ -38,6 +38,15 @@ every build before copying `dist/RConsole` into BlueSkyJS (`package/RConsole`).
 CI does all of this on Windows, macOS (Apple Silicon) and Linux for every pull request and push to
 `dev` (`.github/workflows/build-rconsole.yml`) and uploads each build as an `RConsole-<os>` artifact.
 
+## Release
+Set `version` in `pyproject.toml`, merge to `dev`, then tag that commit and push the tag:
+```
+git tag v0.1.3 && git push origin v0.1.3
+```
+CI builds and self-tests all three platforms and publishes GitHub Release `v0.1.3` with
+`RConsole-v0.1.3-win-x64.zip`, `-mac-arm64.tar.gz`, `-linux-x64.tar.gz`, their `.sha256` files and the
+self-test reports. A tag that doesn't match the pyproject version fails the build.
+
 The repository folder can have any name; the spec only uses paths relative to itself.
 
 ## Startup errors

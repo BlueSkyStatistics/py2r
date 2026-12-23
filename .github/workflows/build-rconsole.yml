@@ -2,11 +2,15 @@ name: Build RConsole
 
 # Builds RConsole with PyInstaller on every supported OS, installs the R packages it needs
 # from a date-pinned snapshot (scripts/install_r_packages.py), runs `RConsole --self-test`
-# against that R, and uploads the build. A build whose self-test fails is not uploaded.
+# against that R, and uploads the build as an archive (.zip on Windows, .tar.gz elsewhere). A build whose self-test fails is not uploaded.
+#
+# Pushing a tag vX.Y.Z (equal to the version in pyproject.toml) also publishes the three
+# archives, their SHA-256 sums and the self-test reports as GitHub Release vX.Y.Z.
 
 on:
   push:
     branches: [dev]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -94,11 +98,57 @@ jobs:
           [ "$RUNNER_OS" = Windows ] && exe=dist/RConsole/RConsole.exe
           "$exe" --self-test | tee self-test.json
 
+      - name: Check tag matches pyproject version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pyproject.toml version $version"; exit 1
+          fi
+
+      - name: Archive RConsole
+        shell: bash
+        run: |
+          name="RConsole-${GITHUB_REF_NAME//\//-}-${{ matrix.target }}"
+          mkdir -p out
+          cp self-test.json "out/$name.self-test.json"
+          if [ "$RUNNER_OS" = Windows ]; then
+            (cd dist && 7z a -tzip -bso0 "../out/$name.zip" RConsole)
+          else
+            # tar keeps the executable bits and the symlinks of the macOS build.
+            tar -C dist -czf "out/$name.tar.gz" RConsole
+          fi
+          sha256() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+          cd out
+          for f in *.zip *.tar.gz; do [ -f "$f" ] && sha256 "$f" > "$f.sha256"; done
+          ls -la
+
       - name: Upload RConsole
         uses: actions/upload-artifact@v4
         with:
           name: RConsole-${{ matrix.target }}
-          path: |
-            dist/RConsole
-            self-test.json
+          path: out/*
           retention-days: 30
+
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: RConsole-*
+          path: out
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
+            --title "RConsole $GITHUB_REF_NAME" --verify-tag --generate-notes
