@@ -35,7 +35,7 @@ jobs:
         include:
           - os: windows-latest
             target: win-x64
-          - os: macos-14
+          - os: macos-15
             target: mac-arm64
           # Linux is a dev/CI target only: it is not packaged into the app.
           - os: ubuntu-22.04
