@@ -1,4 +1,3 @@
-import re
 import webbrowser
 from os import path, environ
 from time import sleep, time
@@ -19,7 +18,6 @@ except Exception as e:
     logger.exception("Error initializing R from rdriver")
     raise e   
 import rpy2.robjects.vectors as vectors
-from rpy2.robjects.packages import importr
 
 from py2r.data_converter import *
 from py2r.config import *
@@ -52,7 +50,6 @@ class RDriver(object):
     sinkhtml = path.join(tmpdir, 'help.html')
     sinkfile = sinkfile.replace("\\", "/")
     sinkhtml = sinkhtml.replace("\\", "/")
-    r_home_dir = environ.get('R_HOME_DIR')
 
     def initiate_libs(self):
         # opening sink file
@@ -97,23 +94,9 @@ flush(fp)
 close(fp)""")
         yield {"message": "started", "type": "rinfo"}
 
-    @staticmethod
-    def wrap_with_space(match):
-        return f"print({match.group(0).strip()})\n"
-
     def wrapRcommand(self, cmd, dataset_name):
         if "%ds" in cmd:
             cmd = cmd.replace("%ds", dataset_name)
-        # cmd_arr = cmd.split("\n")
-        # cmd = ''
-        # for each in cmd_arr:
-        #     if any(each.strip().endswith(a) for a in [",", "+", "%>%"]):
-        #         cmd += f" {each.strip()}"
-        #     else: 
-        #         if cmd.endswith("\n"):
-        #             cmd += f"{each.strip()}\n"
-        #         else:
-        #             cmd += f" {each.strip()}\n"
         stringif = cmd.replace('"', '\\"')
         return cmd, f'"{stringif}"'
 
@@ -363,15 +346,6 @@ if (exists(".bsky_clipboard_text", envir = .GlobalEnv)) rm(".bsky_clipboard_text
             yield {"message": format_exc(), "type": "log"}
 
 
-    @staticmethod
-    def close_devices():
-        # Weird workaround to make ggplot work
-        r("""dev.set(1)
-dev.off()
-""")
-        r("""dev.set(2)
-dev.off()""")
-
     def run(self, cmd, eval=True, limit=20, updateDataSet=False, datasetName=None, 
             parent_id=None, output_id=None, test=False, splitIgnore='FALSE', 
             echo='TRUE', echoInline='TRUE', imagesType=images, 
@@ -400,7 +374,6 @@ dev.off()""")
 options("warn" = 1)
 sink(fp)
 sink(fp, type = "message")""")
-            # logger.info(stringified)
             # Executing R
             res = r(f"""
 dev.set(2)
@@ -415,7 +388,6 @@ close(fp)""")
             # turning off graphical device
             if jumpCursor:
                 try:
-                    # yield {"message": str(res), "type":"log"}
                     if res[0][0] != -1:
                         yield {"position": int(res[5][0]), "type": "jumpCursor"}
                         yield {"cmd": '\n'.join(res[6]), "type": "updateCommand",
@@ -479,15 +451,6 @@ close(fp)""")
                     else:
                         if line.strip():
                             output_buffer += f"{line.rstrip()}\n"
-            # Trying to process output if no BSKy format was in place
-            # if object_index == 1:
-            #     for msg in self.process_message(message, filename, cmd=cmd, eval=eval, 
-            #                                     limit=limit, updateDataSet=updateDataSet, 
-            #                                     datasetName=datasetName, parent_id=parent_id, 
-            #                                     output_id=output_id, code=code):
-            #         return_type = msg["type"]
-            #         if msg["message"]:
-            #             yield msg
             # Process remaining bskyformats
             for msg in bsky.bskyformat_parser(cmd=cmd, limit=limit, updateDataSet=updateDataSet, 
                                               datasetName=datasetName, parent_id=parent_id, output_id=output_id, 
@@ -498,15 +461,6 @@ close(fp)""")
                     image_index = msg['image_index'] + 1
                     del msg['image_index']
                 yield msg
-            # Adding remaining images
-            # for msg in bsky.process_images(cmd=cmd, datasetName=datasetName, parent_id=parent_id, 
-            #                                output_id=output_id, code=code, filename=filename, 
-            #                                image_index=image_index):
-            #     if "type" in msg:
-            #         return_type = msg["type"]
-            #     else:
-            #         return_type = "Close device"
-            #     yield msg
             # processing remaining console outputs
             if output_buffer.strip():
                 for msg in self.process_message(self.clean(output_buffer).strip(), '', 

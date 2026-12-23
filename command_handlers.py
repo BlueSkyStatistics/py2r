@@ -11,7 +11,7 @@
 # ``command_type`` class attribute and implementing :meth:`handle` -- the
 # registry at the bottom of this section will pick it up automatically.
 # ---------------------------------------------------------------------------
-from typing import Protocol, Iterable, ClassVar, Dict, Type, Any
+from typing import Protocol, Iterable, ClassVar, Dict, Type
 from traceback import format_exc
 
 from py2r.pyConsole import run_py

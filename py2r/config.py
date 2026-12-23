@@ -29,11 +29,5 @@ images = 'svg'
 empty_image_size = 350 
 image_wigth = 10 
 image_height = 6 
-image_name = 'image'
-grdevices = None
 
     
-# images = 'png'
-# empty_image_size = 340
-# image_wigth = 600
-# image_height = 400 

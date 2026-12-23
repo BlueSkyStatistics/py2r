@@ -47,7 +47,6 @@ def listvector_to_dict(lv):
         result[key] = sub_dict
     return result
 
-# delete my comments below...
 def execute_r_complete_list(cmd, eval=True, limit=20):
     # cmd is string containing R command
     # robjects.r executes the R command and returns the result
@@ -64,8 +63,6 @@ def execute_r_complete_list(cmd, eval=True, limit=20):
     # if eval is true, convert to data structure
 
     if str2bool(eval):
-        # message, return_type = convert_to_data(message, limit)
-        logger.info("the rain in spain limit" +str(limit))
         return_type ="list"
     else:
         message = str(message)
@@ -74,9 +71,7 @@ def execute_r_complete_list(cmd, eval=True, limit=20):
 
 
 def execute_r(cmd, eval=True, limit=20):
-    #logger.info(f"execute_r: {cmd}")
     message = robjects.r(cmd)
-    #logger.info(f"execute_r: {message}")
     if str2bool(eval):
         message, return_type = convert_to_data(message, limit)
     else:
