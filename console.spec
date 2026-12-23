@@ -1,22 +1,17 @@
 # -*- mode: python ; coding: utf-8 -*-
 import sys
 import os
-import site
 from PyInstaller.utils.hooks import collect_all
-from pathlib import Path
 
 
 datas = []
 binaries = []
 hidden_imports = []
 
-if sys.platform == 'win32':
-    binaries += [
-        (r"C:\\Windows\\SysWOW64\\msvcp140.dll", "."),
-    	(r"C:\\Windows\\SysWOW64\\ucrtbase.dll", ".")
-    ]
-else:
-    sys.path.insert(0, str(Path().absolute()))
+# Run PyInstaller from the project environment (`uv run pyinstaller console.spec`), so
+# site-packages is already on its search path. The VC++ runtime DLLs the build needs
+# are found and collected by PyInstaller itself (64-bit copies, unlike SysWOW64's).
+sys.path.insert(0, SPECPATH)
 
 if sys.platform == 'darwin':
     # rpy2 runs in ABI mode on macOS (see py2r/__init__.py); this top-level
@@ -33,28 +28,18 @@ def collect_package(package_name: str):
     binaries += b
     hidden_imports += h
 
-collect_package('urllib3')
 collect_package('py2r')
 collect_package('rpy2')
 collect_package('rpy2.robjects')
-collect_package('dulwich')
-collect_package('paramiko')
-collect_package('certifi')
-collect_package('cryptography')
-collect_package('six')
-collect_package('astunparse')
-collect_package('logging')
 
-print(f'{datas=}')
-print(f'{binaries=}')
-print(f'{hidden_imports=}')
+# Plain modules, not packages: collect_all() skips them.
+hidden_imports += ['startup', 'trial', 'r_shell_base', 'command_handlers',
+                   'console_shell', 'console_http']
 
 block_cipher = None
 
-pathex = site.getsitepackages()
-pathex.append(str(Path().absolute()))
 a = Analysis(['console.py'],
-             pathex=pathex,
+             pathex=[],
              binaries=binaries,
              datas=datas,
              hiddenimports=hidden_imports,
@@ -98,7 +83,7 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,  # UPX-packed binaries trigger antivirus false positives and break macOS signing
     console=True,
     disable_windowed_traceback=False,
     target_arch=None,
@@ -112,7 +97,7 @@ coll = COLLECT(
     a.zipfiles,
     a.datas,
     strip=False,
-    upx=True,
+    upx=False,  # UPX-packed binaries trigger antivirus false positives and break macOS signing
     upx_exclude=[],
     name='RConsole'
 )

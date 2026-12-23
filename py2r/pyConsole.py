@@ -1,25 +1,19 @@
 
 
-from ast import parse as ast_parse, \
-    literal_eval, Module, Interactive
+from ast import parse as ast_parse, Interactive
 from rpy2 import robjects
 from traceback import format_exc
 from io import StringIO
-from contextlib import redirect_stdout
 r = robjects.r
-try:
-    from ast import unparse as ast_unparse
-except ImportError:
-    try:
-        from astunparse import unparse as ast_unparse
-    except ModuleNotFoundError:
-        raise ModuleNotFoundError(
-            "Can't find a ast unparse function -- you'll need python 3.9+ "
-            "or (pip/conda) install astunparse"
-        )
+from ast import unparse as ast_unparse
+
+# Namespace of the app's Python console. It persists across statements and commands, so
+# `x = 2` in one statement is still there for the next one (as in a Python REPL). exec() with
+# locals() lost them: since Python 3.13, locals() in a function returns a fresh snapshot.
+console_namespace = {"__name__": "__console__", "r": r, "robjects": robjects}
 
 import sys
-from contextlib import redirect_stdout, redirect_stderr, contextmanager
+from contextlib import redirect_stdout, contextmanager
 
 
 @contextmanager
@@ -47,12 +41,12 @@ def extract_executable_strings(code_str: str):
         if 'print(' in command:
             f = StringIO()
             with redirect_stdout(f):
-                exec(command, globals(), locals())  # nosemgrep: github.security.python-exec-of-input
+                exec(command, console_namespace)  # nosemgrep: github.security.python-exec-of-input
             yield f.getvalue().strip()
         else:
             acc = []
             with capture_displayhook(acc):
-                exec(compile(Interactive([each]), "<pyConsole>", "single"), globals(), locals())  # nosemgrep: github.security.python-exec-of-input
+                exec(compile(Interactive([each]), "<pyConsole>", "single"), console_namespace)  # nosemgrep: github.security.python-exec-of-input
             if len(acc) == 1:
                 yield acc[0]
             else:

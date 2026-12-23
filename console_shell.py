@@ -17,6 +17,11 @@ class RShell(RShellBase, Cmd):
             print(dumps(message))
         print(dumps(self._get_r_version()))
 
+    def do_EOF(self, line):
+        """stdin was closed (the app quit or crashed): stop instead of looping on EOF."""
+        logger.info('stdin closed, exiting')
+        return True
+
     def emptyline(self):
         try:
             check_trial()

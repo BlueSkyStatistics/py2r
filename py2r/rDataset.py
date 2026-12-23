@@ -49,11 +49,6 @@ def open(file_path, filetype, wsName, replace_ds, csvHeader, char_to_factor, bas
             yield message["message"]
 
 
-def close(datasetName):
-    # Free/invalidate this dataset's Replace All undo tokens on close.
-    _replace_clear(datasetName)
-
-
 def refresh(datasetName: str, reloadCols: bool = True, fromrowidx: int = 1, torowidx: int = 20, digits: int = 'NA',
             signalReloadColsUI: bool = False):
     # signalReloadColsUI: stamp reloadCols=True onto the outgoing message so the grid's
