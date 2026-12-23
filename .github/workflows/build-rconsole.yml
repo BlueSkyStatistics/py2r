@@ -1,0 +1,104 @@
+name: Build RConsole
+
+# Builds RConsole with PyInstaller on every supported OS, installs the R packages it needs
+# from a date-pinned snapshot (scripts/install_r_packages.py), runs `RConsole --self-test`
+# against that R, and uploads the build. A build whose self-test fails is not uploaded.
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-rconsole-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The R the app bundles (BlueSkyJS config.json RVersion).
+  R_VERSION: '4.4.3'
+  # Posit Package Manager snapshot for the R packages; bump to update them all at once.
+  R_PACKAGES_SNAPSHOT: '2026-12-01'
+  UV_VERSION: '0.13.4'
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win-x64
+          - os: macos-14
+            target: mac-arm64
+          # Linux is a dev/CI target only: it is not packaged into the app.
+          - os: ubuntu-22.04
+            target: linux-x64
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ env.R_VERSION }}
+          # Repos are set by scripts/install_r_packages.py (pinned snapshot) instead.
+          use-public-rspm: false
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Set R_HOME
+        shell: bash
+        run: |
+          r_home=$(Rscript -e 'cat(normalizePath(R.home(), winslash = "/"))')
+          echo "R_HOME=$r_home" >> "$GITHUB_ENV"
+          echo "R_HOME_DIR=$r_home" >> "$GITHUB_ENV"
+          # RConsole only loads packages from R's own library and the site library, so the
+          # packages go into a site library (writable on every runner, and cacheable).
+          rlib="$RUNNER_TEMP/R-site-library"
+          echo "R_LIBS_SITE=$rlib" >> "$GITHUB_ENV"
+          echo "R_PACKAGES_LIB=$rlib" >> "$GITHUB_ENV"
+          echo "R_HOME=$r_home"
+
+      - name: Cache R packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.R_LIBS_SITE }}
+          key: rlib-${{ matrix.target }}-${{ env.R_VERSION }}-${{ env.R_PACKAGES_SNAPSHOT }}-${{ hashFiles('startup.py', 'scripts/install_r_packages.py') }}
+
+      - name: Install R packages
+        env:
+          GITHUB_PAT: ${{ github.token }}
+        run: uv run --no-project python scripts/install_r_packages.py --snapshot ${{ env.R_PACKAGES_SNAPSHOT }}
+
+      - name: Install Python dependencies
+        run: uv sync --locked
+
+      - name: Build RConsole
+        run: uv run pyinstaller console.spec --noconfirm
+
+      - name: Self-test
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/rconsole-tmp"
+          export TMP="$RUNNER_TEMP/rconsole-tmp"
+          exe=dist/RConsole/RConsole
+          [ "$RUNNER_OS" = Windows ] && exe=dist/RConsole/RConsole.exe
+          "$exe" --self-test | tee self-test.json
+
+      - name: Upload RConsole
+        uses: actions/upload-artifact@v4
+        with:
+          name: RConsole-${{ matrix.target }}
+          path: |
+            dist/RConsole
+            self-test.json
+          retention-days: 30

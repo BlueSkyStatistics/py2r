@@ -11,6 +11,15 @@ into `RConsole`, which the app starts and talks to over stdin/stdout (one JSON m
   listed in `startup.py` (`REQUIRED_R_PACKAGES`), including the BlueSky R package
 - Environment variables: `R_HOME` (the R folder that contains `bin`, not `bin\x64` itself) and `R_HOME_DIR` (same value, used by the R executable)
 
+## R packages
+```
+uv run python scripts/install_r_packages.py      # into the R at R_HOME
+```
+installs the R packages RConsole loads (`REQUIRED_R_PACKAGES` in `startup.py`) as prebuilt binaries
+from a date-pinned Posit Package Manager snapshot (`DEFAULT_SNAPSHOT` in the script), then the BlueSky
+R package from GitHub. They go into R's own library (set `R_PACKAGES_LIB` to choose another one):
+RConsole only loads packages from R's own and the site library, not from user libraries.
+
 ## Develop
 ```
 uv sync            # installs runtime + dev dependencies (PyInstaller is a dev dependency)
@@ -25,6 +34,9 @@ dist/RConsole/RConsole --self-test        # Windows: dist\RConsole\RConsole.exe 
 `--self-test` starts R the same way the app does (R_HOME, R start, R packages, BlueSky init,
 an R expression), prints one JSON report and exits 0 only when every check passed. Run it on
 every build before copying `dist/RConsole` into BlueSkyJS (`package/RConsole`).
+
+CI does all of this on Windows, macOS (Apple Silicon) and Linux for every pull request and push to
+`dev` (`.github/workflows/build-rconsole.yml`) and uploads each build as an `RConsole-<os>` artifact.
 
 The repository folder can have any name; the spec only uses paths relative to itself.
 

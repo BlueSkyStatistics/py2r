@@ -91,8 +91,11 @@ def start_r():
 def missing_r_packages(packages=REQUIRED_R_PACKAGES):
     """Names of the packages R cannot find in its library paths."""
     from rpy2 import robjects
-    # system.file() only looks the package up in .libPaths(); it does not load it.
-    found = robjects.r('function(p) vapply(p, function(x) nzchar(system.file(package = x)), logical(1))')(
+    # Look only where RConsole loads packages from: rDriver.initiate_libs() runs .libPaths(.Library),
+    # which keeps R's own library and the site library (R_LIBS_SITE) and drops user libraries.
+    # system.file() only looks the package up; it does not load it.
+    found = robjects.r('function(p) vapply(p, function(x) nzchar(system.file(package = x, '
+                       'lib.loc = unique(c(.Library.site, .Library)))), logical(1))')(
         robjects.StrVector(list(packages)))
     return [p for p, ok in zip(packages, found) if not ok]
 
@@ -101,7 +104,7 @@ def check_r_packages():
     missing = missing_r_packages()
     if missing:
         from rpy2 import robjects
-        lib_paths = list(robjects.r('.libPaths()'))
+        lib_paths = list(robjects.r('unique(c(.Library.site, .Library))'))
         raise StartupError('r_packages_missing',
                            f'R packages not installed: {", ".join(missing)}',
                            {"missing": missing, "libPaths": lib_paths})
