@@ -2,10 +2,17 @@ name: Build RConsole
 
 # Builds RConsole with PyInstaller on every supported OS, installs the R packages it needs
 # from a date-pinned snapshot (scripts/install_r_packages.py), runs `RConsole --self-test`
-# against that R, and uploads the build as an archive (.zip on Windows, .tar.gz elsewhere). A build whose self-test fails is not uploaded.
+# against that R, and uploads the build as an archive (.zip on Windows, .tar.gz elsewhere).
+# A build whose self-test fails is not uploaded.
 #
-# Pushing a tag vX.Y.Z (equal to the version in pyproject.toml) also publishes the three
-# archives, their SHA-256 sums and the self-test reports as GitHub Release vX.Y.Z.
+# Releases:
+# - "Run workflow" (manual) on a branch: with "Bump version" ticked (the default), the patch
+#   version in pyproject.toml / uv.lock is incremented and committed to that branch first. The
+#   commit is tagged vX.Y.Z, built, and published as GitHub Release vX.Y.Z. Unticked, the current
+#   version is released as is (it fails if that version was already released).
+# - Pushing a tag vX.Y.Z yourself does the same without a bump; the tag must equal the
+#   pyproject version.
+# Pushes to dev and pull requests only build; they never change the version.
 
 on:
   push:
@@ -13,13 +20,19 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Bump version (patch) before releasing'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
   group: build-rconsole-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a release half way (its tag may already be pushed).
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   # The R the app bundles (BlueSkyJS config.json RVersion).
@@ -29,8 +42,74 @@ env:
   UV_VERSION: '0.13.4'
 
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # only used by a manual release: push the bump commit and the tag
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      sha: ${{ steps.v.outputs.sha }}
+      release: ${{ steps.v.outputs.release }}
+      label: ${{ steps.v.outputs.label }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: ${{ github.event_name == 'workflow_dispatch' }}
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - id: v
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BUMP: ${{ inputs.bump }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release=false
+          if [ "$EVENT" = workflow_dispatch ]; then
+            release=true
+            if [ "$BUMP" = true ]; then
+              uv version --bump patch --no-sync
+              version=$(uv version --short)
+              git config user.name 'github-actions[bot]'
+              git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+              git commit -m "Release v$version" pyproject.toml uv.lock
+              # Pushed with GITHUB_TOKEN, so this push starts no other workflow run.
+              git push origin "HEAD:$GITHUB_REF_NAME"
+            fi
+            version=$(uv version --short)
+            if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "::error::v$version is already released. Run again with 'Bump version' ticked, or set a new version in pyproject.toml."
+              exit 1
+            fi
+            remote_tag=$(git ls-remote --tags origin "refs/tags/v$version" | cut -f1)
+            if [ -z "$remote_tag" ]; then
+              git tag "v$version"
+              git push origin "v$version"
+            elif [ "$remote_tag" != "$(git rev-parse HEAD)" ]; then
+              echo "::error::Tag v$version already exists on another commit ($remote_tag)."
+              exit 1
+            fi
+            # else: the tag is left from an earlier run whose build failed; release it now.
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            release=true
+            version=$(uv version --short)
+            if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match pyproject.toml version $version"; exit 1
+            fi
+          else
+            version=$(uv version --short)
+          fi
+          if [ "$release" = true ]; then label="v$version"; else label="${GITHUB_REF_NAME//\//-}"; fi
+          { echo "version=$version"; echo "sha=$(git rev-parse HEAD)"; echo "release=$release"; echo "label=$label"; } >> "$GITHUB_OUTPUT"
+          echo "version $version, release $release, commit $(git rev-parse HEAD)"
+
   build:
     name: ${{ matrix.target }}
+    needs: version
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -47,6 +126,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ needs.version.outputs.sha }}
           persist-credentials: false
 
       - uses: r-lib/actions/setup-r@v2
@@ -98,19 +178,10 @@ jobs:
           [ "$RUNNER_OS" = Windows ] && exe=dist/RConsole/RConsole.exe
           "$exe" --self-test | tee self-test.json
 
-      - name: Check tag matches pyproject version
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: |
-          version=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match pyproject.toml version $version"; exit 1
-          fi
-
       - name: Archive RConsole
         shell: bash
         run: |
-          name="RConsole-${GITHUB_REF_NAME//\//-}-${{ matrix.target }}"
+          name="RConsole-${{ needs.version.outputs.label }}-${{ matrix.target }}"
           mkdir -p out
           cp self-test.json "out/$name.self-test.json"
           if [ "$RUNNER_OS" = Windows ]; then
@@ -133,8 +204,8 @@ jobs:
 
   release:
     name: GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    if: needs.version.outputs.release == 'true'
+    needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -148,7 +219,8 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.version.outputs.version }}
         run: |
           ls -la out
-          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
-            --title "RConsole $GITHUB_REF_NAME" --verify-tag --generate-notes
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" \
+            --title "RConsole $TAG" --verify-tag --generate-notes
