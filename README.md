@@ -38,7 +38,13 @@ every build before copying `dist/RConsole` into BlueSkyJS (`package/RConsole`).
 CI does all of this on Windows, macOS (Apple Silicon) and Linux for every pull request and push to
 `dev` (`.github/workflows/build-rconsole.yml`) and uploads each build as an `RConsole-<os>` artifact.
 
-The repository folder can have any name; the spec only uses paths relative to itself.
+## Release
+In GitHub: Actions, **Build RConsole**, **Run workflow** on `dev`. With **Bump version** ticked
+(default) CI increments the patch version in `pyproject.toml`/`uv.lock`, commits it to `dev`, tags it
+`vX.Y.Z`, builds and self-tests all three platforms and publishes GitHub Release `vX.Y.Z` with
+`RConsole-vX.Y.Z-win-x64.zip`, `-mac-arm64.tar.gz`, `-linux-x64.tar.gz`, their `.sha256` files and the
+self-test reports. Untick it to release the current version as is. Pushing a `vX.Y.Z` tag that
+matches `pyproject.toml` also releases. Pushes and pull requests only build.
 
 ## Startup errors
 Problems found at startup are printed as one JSON line and the process exits with code 2:
