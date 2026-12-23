@@ -9,7 +9,7 @@ into `RConsole`, which the app starts and talks to over stdin/stdout (one JSON m
   wheel, rpy2-rinterface is built from source, which needs R and a C compiler.
 - R (the version bundled with the app, 4.4.3 at the time of writing) with the R packages
   listed in `startup.py` (`REQUIRED_R_PACKAGES`), including the BlueSky R package
-- Environment variables: `R_HOME` (R folder) and `R_HOME_DIR` (same value, used by the R executable)
+- Environment variables: `R_HOME` (the R folder that contains `bin`, not `bin\x64` itself) and `R_HOME_DIR` (same value, used by the R executable)
 
 ## Develop
 ```
@@ -34,7 +34,7 @@ Problems found at startup are printed as one JSON line and the process exits wit
 {"type": "exception", "error_code": "r_packages_missing",
  "message": "STARTUP_ERROR (r_packages_missing): R packages not installed: BlueSky", "details": {...}}
 ```
-`error_code` is one of `r_home_missing`, `r_home_not_found`, `r_init_failed`, `r_packages_missing`.
+`error_code` is one of `r_home_missing`, `r_home_not_found`, `r_home_invalid`, `r_init_failed`, `r_packages_missing`.
 
 ## Docker (Linux and development)
 The `Dockerfile` builds one image with R 4.4.3, the BlueSky R package and this backend, and runs

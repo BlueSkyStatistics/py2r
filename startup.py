@@ -56,6 +56,17 @@ def check_r_home():
         raise StartupError('r_home_missing', 'R_HOME is not set.')
     if not os.path.isdir(r_home):
         raise StartupError('r_home_not_found', f'R_HOME does not exist: {r_home}', {"R_HOME": r_home})
+    # rpy2 runs R_HOME/bin/R (bin/x64/R.exe or bin/R.exe on Windows) to find R's libraries.
+    from rpy2.situation import get_r_exec
+    r_exec = get_r_exec(r_home)
+    if not os.path.isfile(r_exec):
+        hint = ''
+        parts = os.path.normpath(r_home).split(os.sep)
+        if 'bin' in [p.lower() for p in parts]:
+            root = os.sep.join(parts[:[p.lower() for p in parts].index('bin')])
+            hint = f' R_HOME must be the R folder itself, not its bin folder: try {root}'
+        raise StartupError('r_home_invalid', f'No R executable at {r_exec}.{hint}',
+                           {"R_HOME": r_home, "R_exec": r_exec})
     return r_home
 
 
